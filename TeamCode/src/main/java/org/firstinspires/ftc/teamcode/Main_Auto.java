@@ -14,7 +14,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
-@Autonomous(name = "Main_Auto_for_Competition", group = "StarterBot")
+@Autonomous(name = "Out_of_the_Way_Autonomous", group = "StarterBot")
 public class Main_Auto extends OpMode {
 
     private DcMotor leftFrontDrive = null;
@@ -32,12 +32,8 @@ public class Main_Auto extends OpMode {
     static final int LAUNCHER_MIN_VELOCITY = 1200;
 
     Waypoint[] path = {
-            // Format: new Waypoint(Delta_X, Delta_Y, Heading_deg, Max_Power, Shoot(true/false), Wait_Seconds)
-            new Waypoint(0.0,  5.0,   0.0, 0.35, false, 0.0),
-            new Waypoint(0.0,  0.0,   0.0, 0.35, true,  3.0),
-            new Waypoint(0.0, -5.0,   0.0, 0.35, false, 0.0)
+            new Waypoint(0.0,    9.0,   0.0, 0.35, false,  6.0),
     };
-
     int currentWaypointIndex = 0;
     int lastProcessedWaypoint = -1;
     boolean autonomousFinished = false;
@@ -280,3 +276,4 @@ public class Main_Auto extends OpMode {
         otos.setPosition(new SparkFunOTOS.Pose2D(0, 0, 0));
     }
 }
+

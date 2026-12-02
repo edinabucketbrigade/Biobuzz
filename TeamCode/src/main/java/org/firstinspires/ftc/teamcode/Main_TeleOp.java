@@ -47,8 +47,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
     private SparkFunOTOS otos = null;
 
     // ---------- Launcher ----------
-    public static int LAUNCHER_TARGET_VELOCITY = 1400;
-    public static int LAUNCHER_MIN_VELOCITY = 1350;
+    public static int LAUNCHER_TARGET_VELOCITY = 1250;
+    public static int LAUNCHER_MIN_VELOCITY = 1200;
     public static boolean TEST = false;
 
     // ---------- Auto "go to" tuning (change these!) ----------
