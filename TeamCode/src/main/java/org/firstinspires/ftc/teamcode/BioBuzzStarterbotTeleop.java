@@ -1,31 +1,12 @@
-/*   MIT License
- *   Copyright (c) [2026] [Base 10 Assets, LLC]
- *
- *   Permission is hereby granted, free of charge, to any person obtaining a copy
- *   of this software and associated documentation files (the "Software"), to deal
- *   in the Software without restriction, including without limitation the rights
- *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- *   copies of the Software, and to permit persons to whom the Software is
- *   furnished to do so, subject to the following conditions:
-
- *   The above copyright notice and this permission notice shall be included in all
- *   copies or substantial portions of the Software.
-
- *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- *   SOFTWARE.
- */
-
-
 package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.hardware.sparkfun.SparkFunOTOS;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
@@ -34,244 +15,290 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 /*
- * This file includes a teleop (driver-controlled) file for the goBILDA® StarterBot for the
- * 2026-2027 FIRST® Tech Challenge. It leverages a differential/Skid-Steer system for robot mobility,
- * one motor driving an intake roller, two servos which pull elements out of corners, and a high-speed
- * launcher motor.
+ * Your teleop + a "go to (0, 0)" auto mode.
+ *   Press A  -> robot slowly drives itself to X = 0 in, Y = 0 in (and heading 0).
+ *   Press A again -> back to normal driver control.
  *
- * Likely the most niche concept we'll use in this example is closed-loop motor velocity control.
- * This control method reads the current speed as reported by the motor's encoder and applies a varying
- * amount of power to reach, and then hold a target velocity. The FTC SDK calls this control method
- * "RUN_USING_ENCODER". This contrasts to the default "RUN_WITHOUT_ENCODER" where you control the power
- * applied to the motor directly.
- * Since the dynamics of a launcher wheel system varies greatly from those of most other FTC mechanisms,
- * we will also need to adjust the "PIDF" coefficients with some that are a better fit for our application.
+ * The flywheel/launcher spins up automatically when you press PLAY and
+ * stays on until you press STOP on the Driver Hub.
+ *   Right bumper -> feeds balls (windmill) once the flywheel is up to speed.
+ *   Press B      -> optional: toggle the flywheel off/on mid-match.
+ *
+ * The robot's position comes from the SparkFun OTOS sensor, which must be
+ * named "sensor_otos" in your robot configuration.
+ * (0, 0) is wherever the robot was sitting when you pressed INIT.
+ * Press Y at any time to re-zero the position to where the robot is now.
  */
-@Disabled
-//@Disabled
-public class BioBuzzStarterbotTeleop extends OpMode {
-
-    // Declare OpMode members.
-    private DcMotor leftDrive = null;
-    private DcMotor rightDrive = null;
+@Config
+@TeleOp(name = "NewChassisTeleOp", group = "MainTeleOps") public class BioBuzzStarterbotTeleop extends OpMode {
+    private DcMotor leftFrontDrive = null;
+    private DcMotor leftBackDrive = null;
+    private DcMotor rightFrontDrive = null;
+    private DcMotor rightBackDrive = null;
     private DcMotorEx launcher = null;
     private DcMotor intake = null;
+    private DcMotor Transfer1 = null;
+    private DcMotor Transfer2 = null;
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
+    private SparkFunOTOS otos = null;
 
-    /*
-     * These two variables are used to control the velocity of the launcher motor.
-     * They are both in encoder ticks per second. The motors we use in the FIRST Tech Challenge
-     * have encoders with a resolution of 28 ticks per revolution. We can convert this to RPM
-     * by dividing the value by 28, to get to revolutions per second, before multiplying by 60
-     * to get revolutions per minute.
-     * We pass the target velocity variable to our motor to set the goal. We use the min velocity
-     * in the launch() function to only run the windmill servo when the motor is spinning fast
-     * enough to make a successful throw.
-     */
-    public final int LAUNCHER_TARGET_VELOCITY = 1600;
-    public final int LAUNCHER_MIN_VELOCITY = 1550;
+    // ---------- Launcher ----------
+    public static int LAUNCHER_TARGET_VELOCITY = 1250;
+    public static int LAUNCHER_MIN_VELOCITY = 1200;
+    public static boolean TEST = false;
 
-    /*
-     * These two variables store the power we need to apply to the motors. In other cases, we may
-     * choose to declare these variables inside the arcadeDrive() function, instead we declare them
-     * here so that we can access them in our main loop for telemetry.
-     */
-    double leftPower;
-    double rightPower;
+    // ---------- Auto "go to" tuning (change these!) ----------
+    static final double TARGET_X_IN = 0;       // inches
+    static final double TARGET_Y_IN = 0;       // inches
+    static final double TARGET_HEADING_DEG = 0;
 
-    // Create a variable to set to the intake.
+    // Flip any of these to -1 if the robot drives the wrong way on that axis
+    static final double FORWARD_SIGN = -1;      // Y was flipped on this robot
+    static final double STRAFE_SIGN = -1;
+
+    static final double MAX_AUTO_POWER = 0.30;  // "slowly" -> raise to go faster
+    static final double MIN_AUTO_POWER = 0.20;  // enough power to actually move
+    static final double DRIVE_GAIN = 0.04;      // power per inch of error
+    static final double TURN_GAIN = 0.015;      // power per degree of error
+    static final double POSITION_TOLERANCE_IN = 0.75;
+    static final double HEADING_TOLERANCE_DEG = 2.0;
+
+    // ---------- State ----------
+    boolean autoMode = false;
+    boolean lastA = false;
+    boolean atTarget = false;
+
+    boolean flywheelOn = true;     // flywheel runs from Play until Stop (B toggles it)
+    boolean lastB = false;
+
+    boolean isTargetReset = false;
+
+    double leftFrontPower;
+    double rightFrontPower;
+    double leftBackPower;
+    double rightBackPower;
     double intakePower;
 
-    /*
-     * Code to run ONCE when the driver hits INIT
-     */
     @Override
     public void init() {
-
-        /*
-         * Initialize the hardware variables. Note that the strings used here as parameters
-         * to 'get' must correspond to the names assigned during the robot configuration
-         * step.
-         */
-        leftDrive = hardwareMap.get(DcMotor.class, "left_drive");
-        rightDrive = hardwareMap.get(DcMotor.class, "right_drive");
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        leftFrontDrive = hardwareMap.get(DcMotor.class, "left_front_drive");
+        rightFrontDrive = hardwareMap.get(DcMotor.class, "right_front_drive");
+        leftBackDrive = hardwareMap.get(DcMotor.class, "left_back_drive");
+        rightBackDrive = hardwareMap.get(DcMotor.class, "right_back_drive");
         intake = hardwareMap.get(DcMotor.class, "intake");
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
-        windmillServo = hardwareMap.get(CRServo.class, "windmill");
+        Transfer1 = hardwareMap.get(DcMotorEx.class, "Transfer1");
+        Transfer2 = hardwareMap.get(DcMotorEx.class, "Transfer2");
+        windmillServo = hardwareMap.get(CRServo.class, "windmillServo");
         leftIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         rightIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
+        otos = hardwareMap.get(SparkFunOTOS.class, "sensor_otos");
 
-        /*
-         * To drive forward, most robots need the motor on one side to be reversed,
-         * because the axles point in opposite directions. Pushing the left stick forward
-         * MUST make robot go forward. So adjust these two lines based on your first test drive.
-         * Note: The settings here assume direct drive on left and right wheels. Gear
-         * Reduction or 90 Deg drives may require direction flips
-         */
-        leftDrive.setDirection(DcMotor.Direction.FORWARD);
-        rightDrive.setDirection(DcMotor.Direction.REVERSE);
+        leftFrontDrive.setDirection(DcMotor.Direction.FORWARD);
+        rightFrontDrive.setDirection(DcMotor.Direction.REVERSE);
+        leftBackDrive.setDirection(DcMotor.Direction.FORWARD);
+        rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
 
-        /*
-         * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
-         * slow down much faster when it is coasting. This creates a much more controllable
-         * drivetrain. As the robot stops much quicker.
-         */
-        leftDrive.setZeroPowerBehavior(BRAKE);
-        rightDrive.setZeroPowerBehavior(BRAKE);
+        leftFrontDrive.setZeroPowerBehavior(BRAKE);
+        rightFrontDrive.setZeroPowerBehavior(BRAKE);
+        leftBackDrive.setZeroPowerBehavior(BRAKE);
+        rightBackDrive.setZeroPowerBehavior(BRAKE);
         intake.setZeroPowerBehavior(BRAKE);
 
-        /*
-         * Here we set our launcher to the RUN_USING_ENCODER runmode.
-         * If you notice that you have no control over the velocity of the motor, it just jumps
-         * right to a number much higher than your set point, make sure that your encoders are plugged
-         * into the port right beside the motor itself. And that the motors polarity is consistent
-         * through any wiring.
-         */
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
 
-        /*
-         * set Feeders to an initial value to initialize the servo controller
-         */
         leftIntakeServo.setPower(0);
         rightIntakeServo.setPower(0);
         windmillServo.setPower(0);
-
-        /*
-         * Much like our drivetrain motors, we set the right intake servo to reverse so that both
-         * servos work to pull elements into the intake.
-         */
         rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
         windmillServo.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        /*
-         * Tell the driver that initialization is complete.
-         */
-        telemetry.addData("Status", "Initialized");
+        configureOtos();
+
+        telemetry.addData("Status", "Initialized - keep robot still & place it at start (0,0)");
     }
 
-    /*
-     * Code to run REPEATEDLY after the driver hits INIT, but before they hit START
-     */
-    @Override
-    public void init_loop() {
-    }
-
-    /*
-     * Code to run ONCE when the driver hits START
+    /**
+     * Runs once when the driver presses PLAY: spin up the flywheel.
      */
     @Override
     public void start() {
+        flywheelOn = true;
+        launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
     }
 
-    /*
-     * Code to run REPEATEDLY after the driver hits START but before they hit STOP
-     */
     @Override
     public void loop() {
-        /*
-         * Here we call a function called arcadeDrive. The arcadeDrive function takes the input from
-         * the joysticks, and applies power to the left and right drive motor to move the robot
-         * as requested by the driver. "arcade" refers to the control style we're using here.
-         * Much like a classic arcade game, when you move the left joystick forward both motors
-         * work to drive the robot forward, and when you move the right joystick left and right
-         * both motors work to rotate the robot. Combinations of these inputs can be used to create
-         * more complex maneuvers.
-         */
-        arcadeDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x);
-        //arcadeDrive(-gamepad1.left_stick_y, gamepad1.right_stick_x);
+        // ----- A button toggles auto / driver control (edge-detected) -----
+        if (gamepad1.a && !lastA) {
+            autoMode = !autoMode;
+            atTarget = false;
+        }
+        lastA = gamepad1.a;
 
-        /*
-         * Set the intake power variable to equal the right trigger, minus the left trigger.
-         * Each trigger outputs a signal from 0-1, with 0 as fully released, and 1 fully depressed.
-         * This gives us proportional control of the intake speed. The speed increases as we pull
-         * the right trigger further. It's occasionally helpful to be able to reverse the intake,
-         * so we also factor in the left trigger. If the left trigger is fully depressed,
-         * the intakePower variable will be -1. If the right trigger is fully depressed, the variable
-         * will be 1. If the driver pulls both triggers, the intake will remain off.
-         * We use this technique (creating a variable, and setting it to our control inputs) to
-         * allow us to avoid setting the same motors/servos power more than once per loop. That can
-         * create erratic behavior.
-         */
+        // Y re-zeros the position to wherever the robot is right now
+        if (gamepad1.y) {
+            otos.resetTracking();
+            isTargetReset = true;
+        }
+
+        SparkFunOTOS.Pose2D pos = otos.getPosition();
+
+        if (autoMode) {
+            driveToTarget(pos);
+        } else {
+            mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        }
+
+        // ----- B button toggles the flywheel on/off (edge-detected, optional) -----
+        if (gamepad1.b && !lastB) {
+            flywheelOn = !flywheelOn;
+        }
+        lastB = gamepad1.b;
+
+        // ----- Intake + launcher (works in both modes) -----
         intakePower = gamepad1.right_trigger - gamepad1.left_trigger;
-
-        /*
-         * The launch() function handles setting motor velocity, and running the windmill servo
-         * to feed the elements into the launcher wheel.
-         */
         launch();
-
-        /*
-         * Here we set our intake motor and servos to their intake power. The order of operations
-         * here is important though. The gamepad triggers define the starting point for the intake
-         * power variable in each loop of our code, but inside our launch function we also sometimes
-         * change the intake power. So we need to give our launch function a chance to modify the
-         * variable before we write it to our motor and servos.
-         */
         intake.setPower(intakePower);
         leftIntakeServo.setPower(intakePower);
         rightIntakeServo.setPower(intakePower);
 
-        /*
-         * Show motor powers on the Driver Station via telemetry.
-         */
-        telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftPower, rightPower);
-        telemetry.addLine();
-
+        // ----- Telemetry -----
+        telemetry.addData("Mode", autoMode ? "AUTO (press A or X to cancel)" : "DRIVER (press A or X for auto)");
+        if (autoMode) {
+            telemetry.addData("At target", atTarget);
+        }
+        telemetry.addData("Flywheel on", flywheelOn);
+        telemetry.addData("Flywheel velocity", "%.0f", launcher.getVelocity());
+        telemetry.addData("X (in)", "%.2f", pos.x);
+        telemetry.addData("Y (in)", "%.2f", pos.y);
+        telemetry.addData("Heading (deg)", "%.1f", pos.h);
+        telemetry.addData("is target set?", isTargetReset);
     }
 
-    /*
-     * Code to run ONCE after the driver hits STOP
+    /**
+     * Runs once when the driver presses STOP.
      */
     @Override
     public void stop() {
+        launcher.setVelocity(0);
+        windmillServo.setPower(0);
     }
 
-    void arcadeDrive(double forward, double rotate) {
-        leftPower = forward + rotate;
-        rightPower = forward - rotate;
+    /**
+     * Slowly drives toward (TARGET_X_IN, TARGET_Y_IN, TARGET_HEADING_DEG).
+     */
+    void driveToTarget(SparkFunOTOS.Pose2D pos) {
+        double errX = TARGET_X_IN - pos.x;            // field-frame error, inches
+        double errY = TARGET_Y_IN - pos.y;
+        double errH = wrapDegrees(TARGET_HEADING_DEG - pos.h);
 
-        /*
-         * Send calculated power to motors
-         */
-        leftDrive.setPower(leftPower);
-        rightDrive.setPower(rightPower);
+        double distance = Math.hypot(errX, errY);
+
+        if (distance < POSITION_TOLERANCE_IN && Math.abs(errH) < HEADING_TOLERANCE_DEG) {
+            atTarget = true;
+            mecanumDrive(0, 0, 0);
+            return;
+        }
+        atTarget = false;
+
+        // Rotate the field-frame error into the robot's frame
+        double h = Math.toRadians(pos.h);
+        double strafeErr = errX * Math.cos(h) + errY * Math.sin(h);   // + = robot's right
+        double forwardErr = -errX * Math.sin(h) + errY * Math.cos(h); // + = robot's front
+
+        double forward = FORWARD_SIGN * clampWithMin(forwardErr * DRIVE_GAIN, POSITION_TOLERANCE_IN * DRIVE_GAIN);
+        double strafe = STRAFE_SIGN * clampWithMin(strafeErr * DRIVE_GAIN, POSITION_TOLERANCE_IN * DRIVE_GAIN);
+
+        // Positive "rotate" in mecanumDrive turns the robot clockwise,
+        // but positive OTOS heading is counter-clockwise, so negate.
+        double rotate = -errH * TURN_GAIN;
+        if (Math.abs(errH) < HEADING_TOLERANCE_DEG) rotate = 0;
+        rotate = Math.max(-MAX_AUTO_POWER, Math.min(MAX_AUTO_POWER, rotate));
+
+        mecanumDrive(forward, strafe, rotate);
     }
 
-    void launch() {
-        /*
-         * Calling gamepad1.right_bumper returns a boolean which will be true if the bumper is
-         * held down, and false if it is not. Notably, this will continue to be true for every
-         * cycle of our code that the driver holds down that bumper.
-         * The first step of our launch() function is checking to see if the user is currently
-         * holding down the right gamepad. If they are, then we want to start spinning up the launcher.
-         * Otherwise, we start spinning the launcher down.
-         */
-        if (gamepad1.right_bumper) {
-            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
-        } else {
-            launcher.setVelocity(0);
+    /**
+     * Limits to MAX_AUTO_POWER and bumps tiny commands up to MIN_AUTO_POWER so the robot actually moves.
+     */
+    double clampWithMin(double power, double deadband) {
+        if (Math.abs(power) < deadband) return 0;
+        double sign = Math.signum(power);
+        double mag = Math.max(MIN_AUTO_POWER, Math.min(MAX_AUTO_POWER, Math.abs(power)));
+        return sign * mag;
+    }
+
+    double wrapDegrees(double deg) {
+        while (deg > 180) deg -= 360;
+        while (deg < -180) deg += 360;
+        return deg;
+    }
+
+    void mecanumDrive(double forward, double strafe, double rotate) {
+        leftFrontPower = forward + strafe + rotate;
+        rightFrontPower = forward - strafe - rotate;
+        leftBackPower = forward - strafe + rotate;
+        rightBackPower = forward + strafe - rotate;
+
+        double max = Math.max(Math.abs(leftFrontPower), Math.abs(rightFrontPower));
+        max = Math.max(max, Math.abs(leftBackPower));
+        max = Math.max(max, Math.abs(rightBackPower));
+
+        if (max > 1.0) {
+            leftFrontPower /= max;
+            rightFrontPower /= max;
+            leftBackPower /= max;
+            rightBackPower /= max;
         }
 
-        /*
-         * Here we ask if the driver is currently pressing the right bumper, AND the launcher is
-         * spinning fast enough to make a successful shot. If it is, then we will turn on the
-         * windmill servo to start feeding the elements into the launcher motor. We also
-         * add some power to the intake power. This can sometimes help dislodge stuck elements from
-         * inside the hopper.
-         */
-        if (gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+        leftFrontDrive.setPower(leftFrontPower);
+        rightFrontDrive.setPower(rightFrontPower);
+        leftBackDrive.setPower(leftBackPower);
+        rightBackDrive.setPower(rightBackPower);
+    }
+
+    /**
+     * Flywheel stays spinning (started in start()). The right bumper only
+     * runs the windmill feeder once the flywheel is up to speed.
+     */
+    void launch() {
+        launcher.setVelocity(flywheelOn ? LAUNCHER_TARGET_VELOCITY : 0);
+
+        if (flywheelOn && gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
             windmillServo.setPower(1);
+            Transfer1.setPower(1);
+            Transfer2.setPower(1);
             intakePower += 0.5;
         } else {
             windmillServo.setPower(0);
+            Transfer1.setPower(0);
+            Transfer2.setPower(0);
         }
     }
 
+    private void configureOtos() {
+        otos.setLinearUnit(DistanceUnit.INCH);
+        otos.setAngularUnit(AngleUnit.DEGREES);
+
+        // If the sensor isn't centered on the robot, put its offset here
+        // (x = left(-)/right(+), y = back(-)/front(+), heading in degrees).
+        otos.setOffset(new SparkFunOTOS.Pose2D(0, 0, 0));
+
+        otos.setLinearScalar(1.0);
+        otos.setAngularScalar(1.0);
+
+        otos.calibrateImu();   // robot must be still during this (~0.6 s)
+        otos.resetTracking();
+        otos.setPosition(new SparkFunOTOS.Pose2D(0, 0, 0));
+    }
 
 }

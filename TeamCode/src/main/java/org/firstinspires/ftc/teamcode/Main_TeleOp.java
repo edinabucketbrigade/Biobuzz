@@ -41,6 +41,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
     private DcMotor rightBackDrive = null;
     private DcMotorEx launcher = null;
     private DcMotor intake = null;
+    private DcMotor Transfer1 = null;
+    private DcMotor Transfer2 = null;
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
@@ -92,6 +94,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         rightBackDrive = hardwareMap.get(DcMotor.class, "right_back_drive");
         intake = hardwareMap.get(DcMotor.class, "intake");
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
+        Transfer1 = hardwareMap.get(DcMotorEx.class, "Transfer1");
+        Transfer2 = hardwareMap.get(DcMotorEx.class, "Transfer2");
         windmillServo = hardwareMap.get(CRServo.class, "windmillServo");
         leftIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         rightIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
@@ -271,9 +275,13 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
         if (flywheelOn && gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
             windmillServo.setPower(1);
+            Transfer1.setPower(1);
+            Transfer2.setPower(1);
             intakePower += 0.5;
         } else {
             windmillServo.setPower(0);
+            Transfer1.setPower(0);
+            Transfer2.setPower(0);
         }
     }
 
