@@ -34,7 +34,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
  * Press Y at any time to re-zero the position to where the robot is now.
  */
 @Config
-@TeleOp(name = "NewChassisTeleOp", group = "MainTeleOps") public class BioBuzzStarterbotTeleop extends OpMode {
+@TeleOp(name = "NewTransferTeleOp", group = "MainTeleOps") public class NewTransferTeleOp extends OpMode {
     private DcMotor leftFrontDrive = null;
     private DcMotor leftBackDrive = null;
     private DcMotor rightFrontDrive = null;
