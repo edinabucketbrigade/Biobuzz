@@ -26,6 +26,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
  * The flywheel/launcher spins up automatically when you press PLAY and
  * stays on until you press STOP on the Driver Hub.
  *   Right bumper -> feeds balls (windmill) once the flywheel is up to speed.
+ *   Left trigger -> reverses the intake AND the windmill.
  *   Press B      -> optional: toggle the flywheel off/on mid-match.
  *
  * The robot's position comes from the SparkFun OTOS sensor, which must be
@@ -34,7 +35,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
  * Press Y at any time to re-zero the position to where the robot is now.
  */
 @Config
-@TeleOp(name = "NewTransferTeleOp", group = "MainTeleOps") public class NewTransferTeleOp extends OpMode {
+@TeleOp(name = "Windmill reverse teleop", group = "MainTeleOps") public class NewTransferTeleOp extends OpMode {
     private DcMotor leftFrontDrive = null;
     private DcMotor leftBackDrive = null;
     private DcMotor rightFrontDrive = null;
@@ -101,6 +102,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         rightFrontDrive.setDirection(DcMotor.Direction.REVERSE);
         leftBackDrive.setDirection(DcMotor.Direction.FORWARD);
         rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
+
         leftFrontDrive.setZeroPowerBehavior(BRAKE);
         rightFrontDrive.setZeroPowerBehavior(BRAKE);
         leftBackDrive.setZeroPowerBehavior(BRAKE);
@@ -262,13 +264,17 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
     }
 
     /**
-     * Flywheel stays spinning (started in start()). The right bumper only
-     * runs the windmill feeder once the flywheel is up to speed.
+     * Flywheel stays spinning (started in start()). The windmill reverses
+     * whenever the intake is reversing. Otherwise the right bumper runs it
+     * forward once the flywheel is up to speed.
      */
     void launch() {
         launcher.setVelocity(flywheelOn ? LAUNCHER_TARGET_VELOCITY : 0);
 
-        if (flywheelOn && gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+        if (intakePower < -0.05) {
+            // Intake is reversing (left trigger), so reverse the windmill too
+            windmillServo.setPower(-1);
+        } else if (flywheelOn && gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
             windmillServo.setPower(1);
             intakePower += 0.5;
         } else {
