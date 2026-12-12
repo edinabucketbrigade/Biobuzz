@@ -6,7 +6,6 @@ import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
-import com.qualcomm.hardware.sparkfun.SparkFunOTOS;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
@@ -15,24 +14,14 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-
 /*
- * Your teleop + a "go to (0, 0)" auto mode.
- *   Press A  -> robot slowly drives itself to X = 0 in, Y = 0 in (and heading 0).
- *   Press A again -> back to normal driver control.
+ * Competition teleop.
  *
  * The flywheel/launcher spins up automatically when you press PLAY and
  * stays on until you press STOP on the Driver Hub.
  *   Right bumper -> feeds balls (windmill) once the flywheel is up to speed.
  *   Left trigger -> reverses the intake AND the windmill.
  *   Press B      -> optional: toggle the flywheel off/on mid-match.
- *
- * The robot's position comes from the SparkFun OTOS sensor, which must be
- * named "sensor_otos" in your robot configuration.
- * (0, 0) is wherever the robot was sitting when you pressed INIT.
- * Press Y at any time to re-zero the position to where the robot is now.
  */
 @Config
 @TeleOp(name = "CompetitionTeleOp", group = "MainTeleOps") public class CompetitionTeleOp extends OpMode {
@@ -45,38 +34,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
-    private SparkFunOTOS otos = null;
 
     // ---------- Launcher ----------
     public static int LAUNCHER_TARGET_VELOCITY = 1250;
     public static int LAUNCHER_MIN_VELOCITY = 1200;
-    public static boolean TEST = false;
-
-    // ---------- Auto "go to" tuning (change these!) ----------
-    static final double TARGET_X_IN = 0;       // inches
-    static final double TARGET_Y_IN = 0;       // inches
-    static final double TARGET_HEADING_DEG = 0;
-
-    // Flip any of these to -1 if the robot drives the wrong way on that axis
-    static final double FORWARD_SIGN = -1;      // Y was flipped on this robot
-    static final double STRAFE_SIGN = -1;
-
-    static final double MAX_AUTO_POWER = 0.30;  // "slowly" -> raise to go faster
-    static final double MIN_AUTO_POWER = 0.20;  // enough power to actually move
-    static final double DRIVE_GAIN = 0.04;      // power per inch of error
-    static final double TURN_GAIN = 0.015;      // power per degree of error
-    static final double POSITION_TOLERANCE_IN = 0.75;
-    static final double HEADING_TOLERANCE_DEG = 2.0;
 
     // ---------- State ----------
-    boolean autoMode = false;
-    boolean lastA = false;
-    boolean atTarget = false;
-
     boolean flywheelOn = true;     // flywheel runs from Play until Stop (B toggles it)
     boolean lastB = false;
-
-    boolean isTargetReset = false;
 
     double leftFrontPower;
     double rightFrontPower;
@@ -96,7 +61,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         windmillServo = hardwareMap.get(CRServo.class, "windmillServo");
         leftIntakeServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         rightIntakeServo = hardwareMap.get(CRServo.class, "right_intake_servo");
-        otos = hardwareMap.get(SparkFunOTOS.class, "sensor_otos");
 
         leftFrontDrive.setDirection(DcMotor.Direction.FORWARD);
         rightFrontDrive.setDirection(DcMotor.Direction.REVERSE);
@@ -118,9 +82,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
         windmillServo.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        configureOtos();
-
-        telemetry.addData("Status", "Initialized - keep robot still & place it at start (0,0)");
+        telemetry.addData("Status", "Initialized");
     }
 
     /**
@@ -134,26 +96,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
     @Override
     public void loop() {
-        // ----- A button toggles auto / driver control (edge-detected) -----
-        if (gamepad1.a && !lastA) {
-            autoMode = !autoMode;
-            atTarget = false;
-        }
-        lastA = gamepad1.a;
-
-        // Y re-zeros the position to wherever the robot is right now
-        if (gamepad1.y) {
-            otos.resetTracking();
-            isTargetReset = true;
-        }
-
-        SparkFunOTOS.Pose2D pos = otos.getPosition();
-
-        if (autoMode) {
-            driveToTarget(pos);
-        } else {
-            mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
-        }
+        // ----- Driving -----
+        mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
 
         // ----- B button toggles the flywheel on/off (edge-detected, optional) -----
         if (gamepad1.b && !lastB) {
@@ -161,7 +105,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         }
         lastB = gamepad1.b;
 
-        // ----- Intake + launcher (works in both modes) -----
+        // ----- Intake + launcher -----
         intakePower = gamepad1.right_trigger - gamepad1.left_trigger;
         launch();
         intake.setPower(intakePower);
@@ -169,16 +113,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         rightIntakeServo.setPower(intakePower);
 
         // ----- Telemetry -----
-        telemetry.addData("Mode", autoMode ? "AUTO (press A or X to cancel)" : "DRIVER (press A or X for auto)");
-        if (autoMode) {
-            telemetry.addData("At target", atTarget);
-        }
         telemetry.addData("Flywheel on", flywheelOn);
         telemetry.addData("Flywheel velocity", "%.0f", launcher.getVelocity());
-        telemetry.addData("X (in)", "%.2f", pos.x);
-        telemetry.addData("Y (in)", "%.2f", pos.y);
-        telemetry.addData("Heading (deg)", "%.1f", pos.h);
-        telemetry.addData("is target set?", isTargetReset);
     }
 
     /**
@@ -188,56 +124,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
     public void stop() {
         launcher.setVelocity(0);
         windmillServo.setPower(0);
-    }
-
-    /**
-     * Slowly drives toward (TARGET_X_IN, TARGET_Y_IN, TARGET_HEADING_DEG).
-     */
-    void driveToTarget(SparkFunOTOS.Pose2D pos) {
-        double errX = TARGET_X_IN - pos.x;            // field-frame error, inches
-        double errY = TARGET_Y_IN - pos.y;
-        double errH = wrapDegrees(TARGET_HEADING_DEG - pos.h);
-
-        double distance = Math.hypot(errX, errY);
-
-        if (distance < POSITION_TOLERANCE_IN && Math.abs(errH) < HEADING_TOLERANCE_DEG) {
-            atTarget = true;
-            mecanumDrive(0, 0, 0);
-            return;
-        }
-        atTarget = false;
-
-        // Rotate the field-frame error into the robot's frame
-        double h = Math.toRadians(pos.h);
-        double strafeErr = errX * Math.cos(h) + errY * Math.sin(h);   // + = robot's right
-        double forwardErr = -errX * Math.sin(h) + errY * Math.cos(h); // + = robot's front
-
-        double forward = FORWARD_SIGN * clampWithMin(forwardErr * DRIVE_GAIN, POSITION_TOLERANCE_IN * DRIVE_GAIN);
-        double strafe = STRAFE_SIGN * clampWithMin(strafeErr * DRIVE_GAIN, POSITION_TOLERANCE_IN * DRIVE_GAIN);
-
-        // Positive "rotate" in mecanumDrive turns the robot clockwise,
-        // but positive OTOS heading is counter-clockwise, so negate.
-        double rotate = -errH * TURN_GAIN;
-        if (Math.abs(errH) < HEADING_TOLERANCE_DEG) rotate = 0;
-        rotate = Math.max(-MAX_AUTO_POWER, Math.min(MAX_AUTO_POWER, rotate));
-
-        mecanumDrive(forward, strafe, rotate);
-    }
-
-    /**
-     * Limits to MAX_AUTO_POWER and bumps tiny commands up to MIN_AUTO_POWER so the robot actually moves.
-     */
-    double clampWithMin(double power, double deadband) {
-        if (Math.abs(power) < deadband) return 0;
-        double sign = Math.signum(power);
-        double mag = Math.max(MIN_AUTO_POWER, Math.min(MAX_AUTO_POWER, Math.abs(power)));
-        return sign * mag;
-    }
-
-    double wrapDegrees(double deg) {
-        while (deg > 180) deg -= 360;
-        while (deg < -180) deg += 360;
-        return deg;
     }
 
     void mecanumDrive(double forward, double strafe, double rotate) {
@@ -280,22 +166,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
         } else {
             windmillServo.setPower(0);
         }
-    }
-
-    private void configureOtos() {
-        otos.setLinearUnit(DistanceUnit.INCH);
-        otos.setAngularUnit(AngleUnit.DEGREES);
-
-        // If the sensor isn't centered on the robot, put its offset here
-        // (x = left(-)/right(+), y = back(-)/front(+), heading in degrees).
-        otos.setOffset(new SparkFunOTOS.Pose2D(0, 0, 0));
-
-        otos.setLinearScalar(1.0);
-        otos.setAngularScalar(1.0);
-
-        otos.calibrateImu();   // robot must be still during this (~0.6 s)
-        otos.resetTracking();
-        otos.setPosition(new SparkFunOTOS.Pose2D(0, 0, 0));
     }
 
 }
