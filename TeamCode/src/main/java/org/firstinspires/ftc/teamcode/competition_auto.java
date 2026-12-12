@@ -36,10 +36,10 @@ public class competition_auto extends OpMode {
     Waypoint[] path = {
             //new Waypoint(2.0,    3.0,   0.0, 0.35, true,  false, 0.0),
             //new Waypoint(0.0,    0.0,   0.0, 0.35, true,  false, 0.0),
-            new Waypoint(0.0,    0.0,   0.0, 0.35, true,  false, 6.0),
+            new Waypoint(0.0,    0.0,   0.0, 0.35, true,  false, 7.0),
             new Waypoint(4.0,    0.0,   0.0, 0.35, false,  false, 0.0),
-            new Waypoint(0.0,    73.0,   0.0, 0.45, false,  false, 0.0),
-            new Waypoint(-40.0,    0.0,   0.0, 0.35, false,  false, 0.0)
+            new Waypoint(0.0,    75.0,   0.0, 0.45, false,  false, 0.0),
+            new Waypoint(-50.0,    0.0,   0.0, 0.35, false,  false, 0.0)
     };
     int currentWaypointIndex = 0;
     int lastProcessedWaypoint = -1;
