@@ -14,8 +14,8 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
-@Autonomous(name = "Out_of_the_Way_Autonomous", group = "StarterBot")
-public class Main_Auto extends OpMode {
+@Autonomous(name = "Out_of_the_WayCompetitionAutonomous", group = "StarterBot")
+public class Out_of_wayAuto extends OpMode {
 
     private DcMotor leftFrontDrive = null;
     private DcMotor leftBackDrive = null;

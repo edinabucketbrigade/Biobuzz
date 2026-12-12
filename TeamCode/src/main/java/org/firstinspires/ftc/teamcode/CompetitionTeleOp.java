@@ -35,7 +35,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
  * Press Y at any time to re-zero the position to where the robot is now.
  */
 @Config
-@TeleOp(name = "Windmill reverse teleop", group = "MainTeleOps") public class NewTransferTeleOp extends OpMode {
+@TeleOp(name = "CompetitionTeleOp", group = "MainTeleOps") public class CompetitionTeleOp extends OpMode {
     private DcMotor leftFrontDrive = null;
     private DcMotor leftBackDrive = null;
     private DcMotor rightFrontDrive = null;

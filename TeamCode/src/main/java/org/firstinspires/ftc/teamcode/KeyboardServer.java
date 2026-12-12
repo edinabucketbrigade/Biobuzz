@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import android.content.Context;
 
 import com.qualcomm.ftccommon.FtcEventLoop;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpModeManagerImpl;
 
 import org.firstinspires.ftc.ftccommon.external.OnCreateEventLoop;
@@ -33,6 +34,7 @@ import java.util.Map;
  *
  * If key packets stop arriving for TIMEOUT_MS, isActive() turns false and the OpMode stops the robot.
  */
+@Disabled
 public class KeyboardServer {
     public static final int PORT = 8090;             // 8081 is used by the FTC SDK itself
     public static final long TIMEOUT_MS = 300;

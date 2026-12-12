@@ -7,6 +7,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.sparkfun.SparkFunOTOS;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
@@ -54,7 +55,7 @@ import org.firstinspires.ftc.vision.VisionPortal;
  * Camera: the webcam (named CAMERA_NAME in your robot configuration) is streamed
  * to FTC Dashboard at http://192.168.43.1:8080/dash and to the web control page.
  */
-@Config
+@Disabled
 @TeleOp(name = "Windmill reverse teleop W/ keyboard control", group = "MainTeleOps") public class KeyboardcontrolTeleOp extends OpMode {
     private DcMotor leftFrontDrive = null;
     private DcMotor leftBackDrive = null;

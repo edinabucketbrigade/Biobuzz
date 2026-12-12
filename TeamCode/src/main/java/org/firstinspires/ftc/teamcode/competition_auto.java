@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
-@Autonomous(name = "Main_Autonomous", group = "StarterBot")
+@Autonomous(name = "Shoot+ParkCompetitionAutonomous", group = "StarterBot")
 @Config
 public class competition_auto extends OpMode {
 

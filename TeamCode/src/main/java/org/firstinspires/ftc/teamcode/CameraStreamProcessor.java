@@ -3,6 +3,8 @@ package org.firstinspires.ftc.teamcode;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+
 import org.firstinspires.ftc.robotcore.external.function.Consumer;
 import org.firstinspires.ftc.robotcore.external.function.Continuation;
 import org.firstinspires.ftc.robotcore.external.stream.CameraStreamSource;
@@ -19,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Grabs every frame the camera produces and keeps the latest one as a Bitmap.
  * FtcDashboard pulls that Bitmap through the CameraStreamSource interface.
  */
+@Disabled
 public class CameraStreamProcessor implements VisionProcessor, CameraStreamSource {
     private final AtomicReference<Bitmap> lastFrame =
             new AtomicReference<>(Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565));

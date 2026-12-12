@@ -34,7 +34,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
  * Press Y at any time to re-zero the position to where the robot is now.
  */
 @Config
-@TeleOp(name = "MainTeleOp", group = "MainTeleOps") public class Main_TeleOp extends OpMode {
+@TeleOp(name = "OldMainTeleOp", group = "MainTeleOps") public class OldMainTeleOp extends OpMode {
     private DcMotor leftFrontDrive = null;
     private DcMotor leftBackDrive = null;
     private DcMotor rightFrontDrive = null;
